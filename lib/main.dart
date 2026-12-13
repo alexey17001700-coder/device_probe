@@ -4,161 +4,199 @@ import 'package:permission_handler/permission_handler.dart';
 
 void main() => runApp(const ProbeApp());
 
+const _bg = Color(0xFF0B0F14);
+const _card = Color(0xFF141B24);
+const _green = Color(0xFF00FF88);
+const _cyan = Color(0xFF39D0FF);
+const _gold = Color(0xFFFFC857);
+
 class ProbeApp extends StatelessWidget {
   const ProbeApp({super.key});
-
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Device Probe',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF0E1117),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF161B22),
-          centerTitle: true,
-        ),
-        colorScheme: const ColorScheme.dark(primary: Color(0xFF00E5A0)),
+        scaffoldBackgroundColor: _bg,
+        appBarTheme: const AppBarTheme(backgroundColor: _bg, elevation: 0),
       ),
-      home: const ProbeHome(),
+      home: const HomePage(),
     );
   }
 }
 
-class ProbeHome extends StatefulWidget {
-  const ProbeHome({super.key});
-
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
   @override
-  State<ProbeHome> createState() => _ProbeHomeState();
+  State<HomePage> createState() => _HomePageState();
 }
 
-class _ProbeHomeState extends State<ProbeHome> {
+class _HomePageState extends State<HomePage> {
   static const _ch = MethodChannel('device_probe');
   final List<String> _log = [];
-  Map<String, dynamic> _device = {};
-  List<dynamic> _cameras = [];
-  List<dynamic> _sensors = [];
-  List<String> _features = [];
-  bool _arCore = false;
+  final List<Map<String, dynamic>> _cards = [];
   bool _busy = false;
 
-  void _add(String s) => setState(() => _log.add(s));
+  void _add(String s) => setState(() => _log.insert(0, s));
 
-  Future<void> _requestPermissions() async {
+  Future<void> _askPermissions() async {
     setState(() => _busy = true);
-    final perms = <Permission>[
+    final list = <Permission>[
       Permission.camera,
       Permission.microphone,
-      Permission.location,
+      Permission.locationWhenInUse,
+      Permission.photos,
       Permission.storage,
-      Permission.bluetooth,
-      Permission.bluetoothConnect,
       Permission.bluetoothScan,
-      Permission.nfc,
+      Permission.bluetoothConnect,
+      Permission.nearbyWifiDevices,
+      Permission.phone,
+      Permission.sensors,
+      Permission.activityRecognition,
+      Permission.notification,
     ];
-    for (final p in perms) {
+    for (final p in list) {
       try {
         final st = await p.request();
-        _add('${p.toString().split('.').last}: $st');
+        _add('${st.isGranted ? "✅" : "❌"} ${p.toString().split(".").last} → $st');
       } catch (e) {
-        _add('${p.toString().split('.').last}: ошибка ($e)');
+        _add('⚠️ ${p.toString().split(".").last} → ошибка: $e');
       }
     }
     setState(() => _busy = false);
   }
 
-  Future<void> _probe() async {
-    setState(() => _busy = true);
-    try {
-      _device = Map<String, dynamic>.from(await _ch.invokeMethod('getDeviceInfo'));
-      _cameras = await _ch.invokeMethod('getCameras');
-      _sensors = await _ch.invokeMethod('getSensors');
-      _features = List<String>.from(await _ch.invokeMethod('getFeatures'));
-      _arCore = await _ch.invokeMethod('checkPackage', {'pkg': 'com.google.ar.core'}) ?? false;
-      _add('Готово: камер ${_cameras.length}, датчиков ${_sensors.length}, фич ${_features.length}');
-    } catch (e) {
-      _add('Ошибка диагностики: $e');
+  Future<void> _diagnose() async {
+    setState(() {
+      _busy = true;
+      _cards.clear();
+    });
+    Future<void> call(String m, String title, {Map<String, dynamic>? args}) async {
+      try {
+        final r = await _ch.invokeMethod(m, args);
+        setState(() => _cards.add({'title': title, 'data': r}));
+      } catch (e) {
+        setState(() => _cards.add({'title': title, 'data': 'ОШИБКА: $e'}));
+      }
     }
+
+    await call('getDeviceInfo', '📱 Устройство');
+    await call('getCameras', '📷 Камеры');
+    await call('getSensors', '🎛 Датчики');
+    await call('getFeatures', '🧩 Фичи устройства');
+    await call('checkPackage', '🥽 ARCore',
+        args: {'package': 'com.google.ar.core'});
+    await call('checkPackage', '🌡 Тепловизор (Thermal)',
+        args: {'package': 'com.flir.thermoview'});
+    await call('checkPackage', '🌡 Тепловизор (InfiRay)',
+        args: {'package': 'com.infiray.xtherm'});
     setState(() => _busy = false);
+    _add('📡 Диагностика завершена — сделай скриншот!');
+  }
+
+  Widget _btn(String text, IconData icon, Color color, VoidCallback? onTap) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: SizedBox(
+        width: double.infinity,
+        height: 58,
+        child: ElevatedButton.icon(
+          onPressed: _busy ? null : onTap,
+          icon: Icon(icon, color: _bg),
+          label: Text(text,
+              style: const TextStyle(
+                  fontSize: 17, fontWeight: FontWeight.bold, color: _bg)),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: color,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('🔎 Device Probe')),
+      appBar: AppBar(
+        title: const Text('🔬 Device Probe',
+            style: TextStyle(color: _green, fontWeight: FontWeight.bold)),
+      ),
       body: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         children: [
-          Row(
-            children: [
-              Expanded(child: _btn('🔐 Разрешения', _requestPermissions)),
-              const SizedBox(width: 8),
-              Expanded(child: _btn('📡 Диагностика', _probe)),
-            ],
-          ),
+          _btn('🔐 Запросить разрешения', Icons.lock_open, _gold, _askPermissions),
+          _btn('📡 Диагностика', Icons.radar, _green, _diagnose),
           if (_busy)
             const Padding(
               padding: EdgeInsets.all(12),
-              child: LinearProgressIndicator(),
+              child: Center(
+                  child: CircularProgressIndicator(color: _green)),
             ),
-          if (_arCore)
-            _card('✅ ARCore', ['Пакет com.google.ar.core НАЙДЕН — ARCore поддерживается']),
-          if (_device.isNotEmpty)
-            _card('📱 Устройство',
-                _device.entries.map((e) => '${e.key}: ${e.value}').toList()),
-          if (_cameras.isNotEmpty)
-            _card('📷 Камеры', _cameras.map((c) => _camLine(c)).toList()),
-          if (_sensors.isNotEmpty)
-            _card('🧭 Датчики',
-                _sensors.map((s) => '${s['name']}  [${s['stringType']}]').toList()),
-          if (_features.isNotEmpty)
-            _card('⚙️ Фичи (${_features.length})', _features),
-          if (_log.isNotEmpty) _card('📝 Лог', _log),
+          const SizedBox(height: 8),
+          ..._cards.map((c) => Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: _card,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: _cyan.withOpacity(0.35)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(c['title'].toString(),
+                        style: const TextStyle(
+                            color: _cyan,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    Text(_fmt(c['data']),
+                        style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                            fontFamily: 'monospace')),
+                  ],
+                ),
+              )),
+          if (_log.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.black,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _green.withOpacity(0.4)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('📜 ЛОГ',
+                      style: TextStyle(
+                          color: _green, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  ..._log.map((l) => Text(l,
+                      style: const TextStyle(
+                          color: _green,
+                          fontSize: 11,
+                          fontFamily: 'monospace'))),
+                ],
+              ),
+            ),
         ],
       ),
     );
   }
 
-  String _camLine(dynamic c) {
-    final m = Map<String, dynamic>.from(c);
-    return 'ID ${m['id']} · ${m['facing']} · ${m['level']} · RAW:${m['raw']} · '
-        'Manual:${m['manualSensor']} · ${m['maxWidth']}x${m['maxHeight']}';
+  String _fmt(dynamic d) {
+    if (d is List) {
+      if (d.isEmpty) return '— пусто —';
+      return d.map((e) => '• $e').join('\n');
+    }
+    if (d is Map) {
+      return d.entries.map((e) => '${e.key}: ${e.value}').join('\n');
+    }
+    return d.toString();
   }
-
-  Widget _btn(String t, VoidCallback f) => ElevatedButton(
-        onPressed: _busy ? null : f,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF00E5A0),
-          foregroundColor: Colors.black,
-          padding: const EdgeInsets.symmetric(vertical: 14),
-        ),
-        child: Text(t, style: const TextStyle(fontWeight: FontWeight.bold)),
-      );
-
-  Widget _card(String title, List<String> lines) => Container(
-        margin: const EdgeInsets.only(top: 12),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: const Color(0xFF161B22),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFF00E5A0).withOpacity(0.3)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title,
-                style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF00E5A0),
-                    fontSize: 16)),
-            const SizedBox(height: 8),
-            ...lines.map((l) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Text(l,
-                      style: const TextStyle(
-                          fontSize: 12, fontFamily: 'monospace')),
-                )),
-          ],
-        ),
-      );
 }
