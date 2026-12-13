@@ -28,6 +28,9 @@ class MainActivity : FlutterActivity() {
                             val pkg = call.argument<String>("package") ?: ""
                             result.success(checkPackage(pkg))
                         }
+                        "scanThermal" -> result.success(scanThermal())
+                        "getVideoDevices" -> result.success(getVideoDevices())
+                        "listAllApps" -> result.success(listAllApps())
                         else -> result.notImplemented()
                     }
                 } catch (e: Exception) {
