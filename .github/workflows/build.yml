@@ -29,7 +29,7 @@ jobs:
           cp -r lib tmp_app/lib
           mkdir -p tmp_app/android/app/src/main/kotlin/com/example/device_probe
           cp android/app/src/main/AndroidManifest.xml tmp_app/android/app/src/main/AndroidManifest.xml
-          cp android/app/src/main/kotlin/com/example/device_probe/MainActivity.kt tmp_app/android/app/src/main/kotlin/com/example/device_probe/MainActivity.kt
+          cp android/app/src/main/kotlin/com/example/device_probe/MainActivity.kt.txt tmp_app/android/app/src/main/kotlin/com/example/device_probe/MainActivity.kt
 
       - name: Get dependencies
         working-directory: tmp_app
