@@ -91,6 +91,9 @@ class _HomePageState extends State<HomePage> {
         args: {'package': 'com.flir.thermoview'});
     await call('checkPackage', '🌡 Тепловизор (InfiRay)',
         args: {'package': 'com.infiray.xtherm'});
+    await call('scanThermal', '🔥 Поиск тепловизора (по приложениям)');
+    await call('getVideoDevices', '🎥 Устройства /dev');
+    await call('listAllApps', '📦 Все приложения');
     setState(() => _busy = false);
     _add('📡 Диагностика завершена — жми «Копировать отчёт»!');
   }
