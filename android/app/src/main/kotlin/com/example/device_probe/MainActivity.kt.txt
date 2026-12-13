@@ -131,7 +131,7 @@ class MainActivity : FlutterActivity() {
             "thermal", "infrared", "infiray", "flir", "guide", "hti", "seek",
             "uni-t", "unit", "heat", "termo", "thermo", "xtherm", "p2pro",
             "tiny1", "ircam", "ir_cam", "ir-cam", "irplus", "night", "ir_",
-            "ir-", "infi", "热", "红外"
+            "ir-", "infi", "tcam", "thermal cam", "thermalcam", "热", "红外"
         )
         for (pi in allPackages()) {
             val pkg = pi.packageName.lowercase()
