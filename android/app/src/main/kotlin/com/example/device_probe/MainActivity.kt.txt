@@ -1,5 +1,6 @@
 package com.example.device_probe
 
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorManager
@@ -8,10 +9,12 @@ import android.hardware.camera2.CameraManager
 import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbManager
 import android.os.Build
+import android.os.Environment
 import android.util.Size
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 class MainActivity : FlutterActivity() {
     private val channelName = "device_probe"
@@ -34,6 +37,12 @@ class MainActivity : FlutterActivity() {
                         "getVideoDevices" -> result.success(getVideoDevices())
                         "getUsbDevices" -> result.success(getUsbDevices())
                         "listAllApps" -> result.success(listAllApps())
+                        "listStorageRoots" -> result.success(listStorageRoots())
+                        "scanThermalFiles" -> result.success(scanThermalFiles())
+                        "launchApp" -> {
+                            val pkg = call.argument<String>("package") ?: ""
+                            result.success(launchApp(pkg))
+                        }
                         else -> result.notImplemented()
                     }
                 } catch (e: Exception) {
@@ -223,7 +232,7 @@ class MainActivity : FlutterActivity() {
 
     private fun getVideoDevices(): List<String> {
         val out = ArrayList<String>()
-        val dev = java.io.File("/dev")
+        val dev = File("/dev")
         val files = dev.listFiles()
         if (files != null) {
             for (f in files) {
@@ -237,5 +246,81 @@ class MainActivity : FlutterActivity() {
             out.add("Устройства /dev/video* скрыты системой (обычно нужен root)")
         }
         return out
+    }
+
+    private fun listStorageRoots(): List<String> {
+        val out = ArrayList<String>()
+        val roots = ArrayList<File>()
+        roots.add(Environment.getExternalStorageDirectory())
+        for (d in getExternalFilesDirs(null)) {
+            if (d != null) roots.add(d)
+        }
+        for (r in roots) {
+            out.add("📂 ${r.absolutePath} | есть: ${r.exists()} | читаемо: ${r.canRead()}")
+            val kids = r.listFiles()
+            if (kids != null) {
+                for (k in kids.sortedBy { it.name }.take(60)) {
+                    out.add("   ${if (k.isDirectory) "📁" else "📄"} ${k.name}")
+                }
+            } else {
+                out.add("   (список недоступен — нет разрешения)")
+            }
+        }
+        return out
+    }
+
+    private fun scanThermalFiles(): List<String> {
+        val out = ArrayList<String>()
+        val root = Environment.getExternalStorageDirectory()
+        val dirs = listOf(
+            File(root, "DCIM"),
+            File(root, "Pictures"),
+            File(root, "Download"),
+            File(root, "Documents"),
+            File(root, "InfiRay"),
+            File(root, "Thermal"),
+            File(root, "Android/data/com.infisense.infiray"),
+            File(root, "Android/data/com.infisense.infiraydlp"),
+            File(root, "Android/media/com.infisense.infiray")
+        )
+        val exts = listOf("jpg", "jpeg", "png", "tir", "irg", "raw", "dat", "bin", "mp4")
+        var found = 0
+        for (d in dirs) {
+            if (!d.exists()) {
+                out.add("❌ нет: ${d.absolutePath}")
+                continue
+            }
+            val files = try {
+                d.walkTopDown().filter { it.isFile }.take(300).toList()
+            } catch (e: Exception) {
+                out.add("⚠️ ${d.absolutePath} → ошибка чтения: ${e.message}")
+                continue
+            }
+            val media = files.filter { f -> exts.any { f.name.lowercase().endsWith(".$it") } }
+            out.add("📂 ${d.absolutePath} | всего файлов: ${files.size} | медиа: ${media.size}")
+            for (f in media.sortedByDescending { it.lastModified() }.take(15)) {
+                out.add("   📄 ${f.name} | ${f.length()} байт | ${java.util.Date(f.lastModified())}")
+            }
+            found += media.size
+        }
+        out.add("")
+        out.add("ИТОГО медиафайлов: $found")
+        out.add("→ Сделай снимок в Thermal Cam и повтори «Диагностика»")
+        return out
+    }
+
+    private fun launchApp(pkg: String): String {
+        return try {
+            val i = packageManager.getLaunchIntentForPackage(pkg)
+            if (i == null) {
+                "❌ у $pkg нет запускаемой activity"
+            } else {
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(i)
+                "✅ запущено: $pkg"
+            }
+        } catch (e: Exception) {
+            "❌ ошибка запуска: ${e.message}"
+        }
     }
 }
