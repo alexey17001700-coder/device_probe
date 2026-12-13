@@ -183,6 +183,44 @@ class MainActivity : FlutterActivity() {
         return out
     }
 
+    private fun getUsbDevices(): List<String> {
+        val out = ArrayList<String>()
+        val um = getSystemService(USB_SERVICE) as UsbManager
+        val list = um.deviceList
+        out.add("USB host поддержка: ${packageManager.hasSystemFeature(PackageManager.FEATURE_USB_HOST)}")
+        out.add("Подключено USB-устройств: ${list.size}")
+        if (list.isEmpty()) {
+            out.add("→ Подключи тепловизор к телефону и нажми «Диагностика» ещё раз")
+        }
+        for ((name, d) in list) {
+            out.add("")
+            out.add("🔌 $name")
+            out.add("   VID: 0x${String.format("%04X", d.vendorId)} | PID: 0x${String.format("%04X", d.productId)}")
+            out.add("   Класс: ${d.deviceClass} | Подкласс: ${d.deviceSubclass} | Протокол: ${d.deviceProtocol}")
+            out.add("   Производитель: ${d.manufacturerName ?: "?"} | Продукт: ${d.productName ?: "?"}")
+            out.add("   Интерфейсов: ${d.interfaceCount}")
+            for (i in 0 until d.interfaceCount) {
+                val itf = d.getInterface(i)
+                out.add("      itf$i: класс ${itf.interfaceClass} (${usbClassName(itf.interfaceClass)}) | подкласс ${itf.interfaceSubclass} | протокол ${itf.interfaceProtocol}")
+            }
+            out.add("   Разрешение на доступ: ${um.hasPermission(d)}")
+        }
+        return out
+    }
+
+    private fun usbClassName(cls: Int): String = when (cls) {
+        UsbConstants.USB_CLASS_VIDEO -> "VIDEO (UVC) ⭐"
+        UsbConstants.USB_CLASS_HID -> "HID"
+        UsbConstants.USB_CLASS_COMM -> "COMM"
+        UsbConstants.USB_CLASS_MASS_STORAGE -> "STORAGE"
+        UsbConstants.USB_CLASS_AUDIO -> "AUDIO"
+        UsbConstants.USB_CLASS_PRINTER -> "PRINTER"
+        UsbConstants.USB_CLASS_HUB -> "HUB"
+        UsbConstants.USB_CLASS_MISC -> "MISC"
+        UsbConstants.USB_CLASS_VENDOR_SPEC -> "VENDOR"
+        else -> "?"
+    }
+
     private fun getVideoDevices(): List<String> {
         val out = ArrayList<String>()
         val dev = java.io.File("/dev")
