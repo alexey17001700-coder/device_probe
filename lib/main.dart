@@ -166,6 +166,7 @@ class _HomePageState extends State<HomePage> {
         children: [
           _btn('🔐 Запросить разрешения', Icons.lock_open, _gold, _askPermissions),
           _btn('📡 Диагностика', Icons.radar, _green, _diagnose),
+          _btn('📋 Копировать отчёт', Icons.copy_all, _cyan, _copyReport),
           if (_busy)
             const Padding(
               padding: EdgeInsets.all(12),
