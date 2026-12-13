@@ -113,4 +113,71 @@ class MainActivity : FlutterActivity() {
             "❌ не найден: $pkg"
         }
     }
+
+    private fun allPackages(): List<android.content.pm.PackageInfo> {
+        val pm = packageManager
+        return if (Build.VERSION.SDK_INT >= 33) {
+            pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getInstalledPackages(0)
+        }
+    }
+
+    private fun scanThermal(): List<String> {
+        val out = ArrayList<String>()
+        val pm = packageManager
+        val keys = listOf(
+            "thermal", "infrared", "infiray", "flir", "guide", "hti", "seek",
+            "uni-t", "unit", "heat", "termo", "thermo", "xtherm", "p2pro",
+            "tiny1", "ircam", "ir_cam", "ir-cam", "irplus", "night", "ir_",
+            "ir-", "infi", "热", "红外"
+        )
+        for (pi in allPackages()) {
+            val pkg = pi.packageName.lowercase()
+            val label = try {
+                pm.getApplicationLabel(pi.applicationInfo).toString()
+            } catch (e: Exception) { "" }
+            val low = label.lowercase()
+            if (keys.any { pkg.contains(it) || low.contains(it) }) {
+                out.add("$label  →  ${pi.packageName}")
+            }
+        }
+        if (out.isEmpty()) {
+            out.add("Среди приложений ничего с ключами thermal/ir/infiray/flir/guide не найдено")
+            out.add("→ Напиши Боссу точное название приложения тепловизора")
+        }
+        return out
+    }
+
+    private fun listAllApps(): List<String> {
+        val out = ArrayList<String>()
+        val pm = packageManager
+        for (pi in allPackages()) {
+            val label = try {
+                pm.getApplicationLabel(pi.applicationInfo).toString()
+            } catch (e: Exception) { "" }
+            out.add("$label  →  ${pi.packageName}")
+        }
+        out.sort()
+        return out
+    }
+
+    private fun getVideoDevices(): List<String> {
+        val out = ArrayList<String>()
+        val dev = java.io.File("/dev")
+        val files = dev.listFiles()
+        if (files != null) {
+            for (f in files) {
+                val n = f.name.lowercase()
+                if (n.startsWith("video") || n.contains("thermal") || n.contains("ir")) {
+                    out.add("${f.name} | читаемо: ${f.canRead()} | пишемо: ${f.canWrite()}")
+                }
+            }
+        }
+        if (out.isEmpty()) {
+            out.add("Устройства /dev/video* скрыты системой (обычно нужен root)")
+        }
+        return out
+    }
 }
