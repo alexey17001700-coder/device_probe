@@ -92,7 +92,44 @@ class _HomePageState extends State<HomePage> {
     await call('checkPackage', '🌡 Тепловизор (InfiRay)',
         args: {'package': 'com.infiray.xtherm'});
     setState(() => _busy = false);
-    _add('📡 Диагностика завершена — сделай скриншот!');
+    _add('📡 Диагностика завершена — жми «Копировать отчёт»!');
+  }
+
+  String _buildReport() {
+    final b = StringBuffer();
+    b.writeln('===== DEVICE PROBE REPORT =====');
+    for (final c in _cards) {
+      b.writeln('');
+      b.writeln('### ${c['title']}');
+      b.writeln(_fmt(c['data']));
+    }
+    if (_log.isNotEmpty) {
+      b.writeln('');
+      b.writeln('### ЛОГ');
+      for (final l in _log.reversed) {
+        b.writeln(l);
+      }
+    }
+    b.writeln('');
+    b.writeln('===== END =====');
+    return b.toString();
+  }
+
+  Future<void> _copyReport() async {
+    if (_cards.isEmpty && _log.isEmpty) {
+      _add('⚠️ Сначала нажми «Диагностика»');
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: _buildReport()));
+    _add('📋 Отчёт скопирован — вставь его в чат Боссу');
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('📋 Отчёт в буфере обмена — вставь в чат'),
+          backgroundColor: _green,
+        ),
+      );
+    }
   }
 
   Widget _btn(String text, IconData icon, Color color, VoidCallback? onTap) {
