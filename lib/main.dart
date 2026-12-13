@@ -90,7 +90,10 @@ class _HomePageState extends State<HomePage> {
     await call('checkPackage', '🌡 Тепловизор (Thermal)',
         args: {'package': 'com.flir.thermoview'});
     await call('checkPackage', '🌡 Тепловизор (InfiRay)',
-        args: {'package': 'com.infiray.xtherm'});
+        args: {'package': 'com.infisense.infiray'});
+    await call('checkPackage', '🌡 Тепловизор (InfiRay DLP)',
+        args: {'package': 'com.infisense.infiraydlp'});
+    await call('getUsbDevices', '🔌 USB-устройства (подключи тепловизор!)');
     await call('scanThermal', '🔥 Поиск тепловизора (по приложениям)');
     await call('getVideoDevices', '🎥 Устройства /dev');
     await call('listAllApps', '📦 Все приложения');
