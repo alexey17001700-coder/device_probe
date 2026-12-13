@@ -5,6 +5,8 @@ import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.hardware.usb.UsbConstants
+import android.hardware.usb.UsbManager
 import android.os.Build
 import android.util.Size
 import io.flutter.embedding.android.FlutterActivity
