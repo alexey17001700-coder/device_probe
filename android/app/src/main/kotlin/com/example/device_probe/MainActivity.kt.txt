@@ -141,6 +141,23 @@ class MainActivity : FlutterActivity() {
             val low = label.lowercase()
             if (keys.any { pkg.contains(it) || low.contains(it) }) {
                 out.add("$label  →  ${pi.packageName}")
+                try {
+                    @Suppress("DEPRECATION")
+                    val info = pm.getPackageInfo(pi.packageName, 0)
+                    out.add("   версия: ${info.versionName}")
+                    val perms = info.requestedPermissions
+                    if (perms != null && perms.isNotEmpty()) {
+                        out.add("   разрешения: ${perms.joinToString(", ")}")
+                    }
+                    @Suppress("DEPRECATION")
+                    val full = pm.getPackageInfo(pi.packageName, PackageManager.GET_ACTIVITIES)
+                    val acts = full.activities
+                    if (acts != null) {
+                        for (a in acts) out.add("   activity: ${a.name}")
+                    }
+                } catch (e: Exception) {
+                    out.add("   (детали недоступны: ${e.message})")
+                }
             }
         }
         if (out.isEmpty()) {
