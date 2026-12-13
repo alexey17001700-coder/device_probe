@@ -9,6 +9,7 @@ const _card = Color(0xFF141B24);
 const _green = Color(0xFF00FF88);
 const _cyan = Color(0xFF39D0FF);
 const _gold = Color(0xFFFFC857);
+const _orange = Color(0xFFFF8A3D);
 
 class ProbeApp extends StatelessWidget {
   const ProbeApp({super.key});
@@ -67,6 +68,15 @@ class _HomePageState extends State<HomePage> {
     setState(() => _busy = false);
   }
 
+  Future<void> _openThermal() async {
+    try {
+      final r = await _ch.invokeMethod('launchApp', {'package': 'com.infisense.infiray'});
+      _add(r.toString());
+    } catch (e) {
+      _add('⚠️ запуск Thermal Cam: $e');
+    }
+  }
+
   Future<void> _diagnose() async {
     setState(() {
       _busy = true;
@@ -94,6 +104,8 @@ class _HomePageState extends State<HomePage> {
     await call('checkPackage', '🌡 Тепловизор (InfiRay DLP)',
         args: {'package': 'com.infisense.infiraydlp'});
     await call('getUsbDevices', '🔌 USB-устройства (подключи тепловизор!)');
+    await call('listStorageRoots', '📂 Хранилище (корень)');
+    await call('scanThermalFiles', '🌡 Файлы тепловизора (снимки)');
     await call('scanThermal', '🔥 Поиск тепловизора (по приложениям)');
     await call('getVideoDevices', '🎥 Устройства /dev');
     await call('listAllApps', '📦 Все приложения');
@@ -172,6 +184,7 @@ class _HomePageState extends State<HomePage> {
         children: [
           _btn('🔐 Запросить разрешения', Icons.lock_open, _gold, _askPermissions),
           _btn('📡 Диагностика', Icons.radar, _green, _diagnose),
+          _btn('🌡 Открыть Thermal Cam', Icons.thermostat, _orange, _openThermal),
           _btn('📋 Копировать отчёт', Icons.copy_all, _cyan, _copyReport),
           if (_busy)
             const Padding(
