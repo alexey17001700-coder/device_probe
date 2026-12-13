@@ -1,0 +1,46 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: 'stable'
+
+      - name: Scaffold Flutter project
+        run: |
+          flutter create --org com.example --project-name device_probe --platforms android tmp_app
+          cp pubspec.yaml tmp_app/pubspec.yaml
+          rm -rf tmp_app/lib
+          cp -r lib tmp_app/lib
+          mkdir -p tmp_app/android/app/src/main/kotlin/com/example/device_probe
+          cp android/app/src/main/AndroidManifest.xml tmp_app/android/app/src/main/AndroidManifest.xml
+          cp android/app/src/main/kotlin/com/example/device_probe/MainActivity.kt tmp_app/android/app/src/main/kotlin/com/example/device_probe/MainActivity.kt
+
+      - name: Get dependencies
+        working-directory: tmp_app
+        run: flutter pub get
+
+      - name: Build release APK
+        working-directory: tmp_app
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-probe-apk
+          path: tmp_app/build/app/outputs/flutter-apk/app-release.apk
