@@ -1,0 +1,110 @@
+package com.example.device_probe
+
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorManager
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.os.Build
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterActivity() {
+    private val channelName = "device_probe"
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getDeviceInfo" -> result.success(getDeviceInfo())
+                    "getCameras" -> result.success(getCameras())
+                    "getSensors" -> result.success(getSensors())
+                    "getFeatures" -> result.success(getFeatures())
+                    "checkPackage" -> {
+                        val pkg = call.argument<String>("pkg") ?: ""
+                        result.success(isPackageInstalled(pkg))
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun getDeviceInfo(): Map<String, Any?> = mapOf(
+        "model" to Build.MODEL,
+        "manufacturer" to Build.MANUFACTURER,
+        "brand" to Build.BRAND,
+        "device" to Build.DEVICE,
+        "hardware" to Build.HARDWARE,
+        "board" to Build.BOARD,
+        "androidVersion" to Build.VERSION.RELEASE,
+        "sdkInt" to Build.VERSION.SDK_INT,
+        "abis" to Build.SUPPORTED_ABIS.toList()
+    )
+
+    private fun getCameras(): List<Map<String, Any?>> {
+        val out = mutableListOf<Map<String, Any?>>()
+        val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        for (id in cm.cameraIdList) {
+            val ch = cm.getCameraCharacteristics(id)
+            val facing = when (ch.get(CameraCharacteristics.LENS_FACING)) {
+                CameraCharacteristics.LENS_FACING_FRONT -> "front"
+                CameraCharacteristics.LENS_FACING_BACK -> "back"
+                CameraCharacteristics.LENS_FACING_EXTERNAL -> "external"
+                else -> "unknown"
+            }
+            val level = when (ch.get(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL)) {
+                0 -> "LIMITED"
+                1 -> "FULL"
+                2 -> "LEGACY"
+                3 -> "LEVEL_3"
+                4 -> "EXTERNAL"
+                else -> "?"
+            }
+            val caps = ch.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES) ?: intArrayOf()
+            val raw = caps.contains(5)
+            val manual = caps.contains(4)
+            val maxRes = ch.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE)
+            out.add(
+                mapOf(
+                    "id" to id,
+                    "facing" to facing,
+                    "level" to level,
+                    "raw" to raw,
+                    "manualSensor" to manual,
+                    "maxWidth" to maxRes?.width,
+                    "maxHeight" to maxRes?.height,
+                    "capabilities" to caps.toList()
+                )
+            )
+        }
+        return out
+    }
+
+    private fun getSensors(): List<Map<String, Any?>> {
+        val sm = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        return sm.getSensorList(Sensor.TYPE_ALL).map {
+            mapOf(
+                "name" to it.name,
+                "type" to it.type,
+                "stringType" to it.stringType,
+                "vendor" to it.vendor,
+                "version" to it.version,
+                "maxRange" to it.maximumRange,
+                "resolution" to it.resolution,
+                "power" to it.power
+            )
+        }
+    }
+
+    private fun getFeatures(): List<String> =
+        packageManager.systemAvailableFeatures.mapNotNull { it.name }.sorted()
+
+    private fun isPackageInstalled(pkg: String): Boolean = try {
+        packageManager.getPackageInfo(pkg, 0)
+        true
+    } catch (e: Exception) {
+        false
+    }
+}
