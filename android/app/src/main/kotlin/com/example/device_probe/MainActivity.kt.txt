@@ -32,6 +32,7 @@ class MainActivity : FlutterActivity() {
                         }
                         "scanThermal" -> result.success(scanThermal())
                         "getVideoDevices" -> result.success(getVideoDevices())
+                        "getUsbDevices" -> result.success(getUsbDevices())
                         "listAllApps" -> result.success(listAllApps())
                         else -> result.notImplemented()
                     }
